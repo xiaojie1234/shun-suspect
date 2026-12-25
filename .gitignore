@@ -1,0 +1,8 @@
+.venv/
+state/
+state_dl/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.db
+*.db-journal
