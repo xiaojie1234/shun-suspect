@@ -73,13 +73,12 @@ def insert_candidates(db_path: str, rows: Iterable[Tuple[str, str, int, int, str
 
 
 def build_suspect_dict(db_path: str, window_now_ts: int, threshold: int) -> Dict[str, Any]:
-    cutoff = window_now_ts - 365 * 86400
     conn = sqlite3.connect("file:" + os.path.abspath(db_path).replace("\\", "/") + "?mode=ro", uri=True)
     try:
         rows = conn.execute(
             "SELECT phone, COUNT(*) AS cnt, MAX(publish_at) AS last_pub "
-            "FROM posts WHERE publish_at >= ? GROUP BY phone HAVING COUNT(*) >= ?",
-            (cutoff, threshold),
+            "FROM posts GROUP BY phone HAVING COUNT(*) >= ?",
+            (threshold,),
         ).fetchall()
     finally:
         conn.close()
