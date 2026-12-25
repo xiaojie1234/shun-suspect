@@ -6,3 +6,4 @@
 - 判定规则：`近 365 天发布次数 count > YEAR_THRESHOLD`（默认 `YEAR_THRESHOLD = "1"`，即一年 ≥2 次写入 JSON；改 workflow 顶部 `env.YEAR_THRESHOLD` 后下一次运行自动刷新 JSON）。
 - 手动触发：在 GitHub Actions 的 `suspect-scan` 工作流点 `Run workflow`，可用 `force` 强制重算上传 JSON、`year_threshold` 临时指定阈值试跑。
 - 匿名下载地址：`https://github.com/<owner>/<repo>/releases/download/latest/suspect.json`。
+- 首次部署：把本目录推送到公开 GitHub 仓 `main` 分支后，可在 Actions 页面手动运行 `suspect-scan`（或执行 `gh workflow run suspect.yml -f force=true`）触发首轮抓取，结果附件位于同一仓库的 `latest` Release。
