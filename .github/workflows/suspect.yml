@@ -12,10 +12,10 @@ on:
         type: string
         default: ""
         description: "可选：临时指定 YEAR_THRESHOLD（留空则用下方 env 的值）"
-      departure_window_hours:
+      departure_window_days:
         type: string
         default: ""
-        description: "可选：临时指定发车窗口小时数（留空则用下方 env 的 DEPARTURE_WINDOW_HOURS）"
+        description: "可选：临时指定发车窗口天数（1=24小时，2=48小时；留空用下方 env 的 DEPARTURE_WINDOW_DAYS）"
 
 permissions:
   contents: write
@@ -26,7 +26,7 @@ concurrency:
 
 env:
   YEAR_THRESHOLD: "1"
-  DEPARTURE_WINDOW_HOURS: "48"
+  DEPARTURE_WINDOW_DAYS: "2"
 
 jobs:
   scan:
@@ -47,7 +47,7 @@ jobs:
         env:
           FORCE: ${{ inputs.force || false }}
           THRESHOLD_OVERRIDE: ${{ inputs.year_threshold }}
-          WINDOW_HOURS_OVERRIDE: ${{ inputs.departure_window_hours }}
+          WINDOW_DAYS_OVERRIDE: ${{ inputs.departure_window_days }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scraper.py
       - name: Keep public repo schedule alive (if no commits for 20 days)

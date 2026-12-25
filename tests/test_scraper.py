@@ -5,7 +5,7 @@ from email.utils import format_datetime
 import pytest
 
 from parser import TZ_CN, ListItem
-from scraper import resolve_config, resolve_window_hours, run_once, select_candidates
+from scraper import resolve_config, resolve_window_days, run_once, select_candidates
 from test_github_state import FakeGh
 
 
@@ -65,20 +65,21 @@ def test_resolve_config_defaults_and_overrides():
     assert resolve_config({"FORCE": "TRUE", "THRESHOLD_OVERRIDE": " 5 "}) == (True, 5)
 
 
-def test_resolve_window_hours_configurable():
-    assert resolve_window_hours({}) == 48
-    assert resolve_window_hours({"DEPARTURE_WINDOW_HOURS": "24"}) == 24
-    assert resolve_window_hours({"DEPARTURE_WINDOW_HOURS": "72"}) == 72
-    assert resolve_window_hours({"DEPARTURE_WINDOW_HOURS": "24", "WINDOW_HOURS_OVERRIDE": " 12 "}) == 12
+def test_resolve_window_days_configurable():
+    assert resolve_window_days({}) == 2
+    assert resolve_window_days({"DEPARTURE_WINDOW_DAYS": "1"}) == 1
+    assert resolve_window_days({"DEPARTURE_WINDOW_DAYS": "3"}) == 3
+    assert resolve_window_days({"DEPARTURE_WINDOW_DAYS": "2", "WINDOW_DAYS_OVERRIDE": " 5 "}) == 5
 
 
 @pytest.mark.parametrize("bad_env", [
     {"THRESHOLD_OVERRIDE": "abc"},
     {"THRESHOLD_OVERRIDE": "-1"},
     {"THRESHOLD_OVERRIDE": "1.5"},
-    {"WINDOW_HOURS_OVERRIDE": "abc"},
-    {"DEPARTURE_WINDOW_HOURS": "0"},
-    {"DEPARTURE_WINDOW_HOURS": "-24"},
+    {"WINDOW_DAYS_OVERRIDE": "abc"},
+    {"DEPARTURE_WINDOW_DAYS": "0"},
+    {"DEPARTURE_WINDOW_DAYS": "-1"},
+    {"DEPARTURE_WINDOW_DAYS": "1.5"},
 ])
 def test_invalid_threshold_or_window_fails_before_gh(bad_env, tmp_path):
     gh = FakeGh(tmp_path)
@@ -105,13 +106,13 @@ def test_select_candidates_window_and_dedupe():
         ListItem("e", None, now_ts + 10, "r"),
         ListItem("f", "13800000006", None, "r"),
         ListItem("a", "13800000001", now_ts + 100, "r2"),
-        ListItem("g", "13800000007", now_ts + 48 * 3600, "r"),
-        ListItem("h", "13800000008", now_ts + 48 * 3600 + 1, "r"),
+        ListItem("g", "13800000007", now_ts + 2 * 86400, "r"),
+        ListItem("h", "13800000008", now_ts + 2 * 86400 + 1, "r"),
     ]
-    chosen24 = select_candidates(items, now_ts, window_hours=24)
-    assert [i.pc_id for i in chosen24] == ["a", "b"]
-    chosen48 = select_candidates(items, now_ts, window_hours=48)
-    assert [i.pc_id for i in chosen48] == ["a", "b", "d", "g"]
+    chosen1 = select_candidates(items, now_ts, window_days=1)
+    assert [i.pc_id for i in chosen1] == ["a", "b"]
+    chosen2 = select_candidates(items, now_ts, window_days=2)
+    assert [i.pc_id for i in chosen2] == ["a", "b", "d", "g"]
 
 
 def test_first_run_departure_only_no_detail_requests(tmp_path):
@@ -127,23 +128,23 @@ def test_first_run_departure_only_no_detail_requests(tmp_path):
         + "</ul>"
     )
 
-    # Explicit 24h window excludes the +30h item
+    # Explicit 1-day window excludes the +30h item
     summary = run_once(
-        {"GITHUB_REPOSITORY": "owner/repo", "YEAR_THRESHOLD": "1", "DEPARTURE_WINDOW_HOURS": "24"},
+        {"GITHUB_REPOSITORY": "owner/repo", "YEAR_THRESHOLD": "1", "DEPARTURE_WINDOW_DAYS": "1"},
         work_dir=str(tmp_path / "state"),
         client=http,
         sleep_fn=lambda s: None,
         gh_client=gh,
         now_ts=now_ts,
     )
-    assert summary["window_hours"] == 24
+    assert summary["window_days"] == 1
     assert summary["candidate_count"] == 3
 
-    # Default 48h window includes the +30h item
+    # Default 2-day window includes the +30h item
     gh2 = FakeGh(tmp_path / "gh2")
     http2 = FakeHttpClient(now_ts)
     http2.ajax_pages["index"] = http.ajax_pages["index"]
-    summary48 = run_once(
+    summary2 = run_once(
         {"GITHUB_REPOSITORY": "owner/repo", "YEAR_THRESHOLD": "1"},
         work_dir=str(tmp_path / "state2"),
         client=http2,
@@ -151,8 +152,8 @@ def test_first_run_departure_only_no_detail_requests(tmp_path):
         gh_client=gh2,
         now_ts=now_ts,
     )
-    assert summary48["window_hours"] == 48
-    assert summary48["candidate_count"] == 4
+    assert summary2["window_days"] == 2
+    assert summary2["candidate_count"] == 4
     assert summary["new_count"] == 3
     assert summary["row_count"] == 3
     assert summary["uploaded_db"] is True

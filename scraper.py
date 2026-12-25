@@ -101,10 +101,10 @@ def fetch_list_batches(client: Any, sleep_fn: Callable[[float], None]) -> List[T
     return batches
 
 
-def select_candidates(items: List[ListItem], now_ts: int, window_hours: int = 48) -> List[ListItem]:
+def select_candidates(items: List[ListItem], now_ts: int, window_days: int = 2) -> List[ListItem]:
     result = []
     batch_seen_ids = set()
-    upper_ts = now_ts + window_hours * 3600
+    upper_ts = now_ts + window_days * 86400
     for item in items:
         if item.phone is None or item.departure_at is None:
             continue
@@ -130,16 +130,16 @@ def resolve_config(env: Mapping[str, str]) -> Tuple[bool, int]:
     return force, threshold
 
 
-def resolve_window_hours(env: Mapping[str, str]) -> int:
-    override = env.get("WINDOW_HOURS_OVERRIDE", "").strip()
-    raw = override if override else env.get("DEPARTURE_WINDOW_HOURS", "48")
+def resolve_window_days(env: Mapping[str, str]) -> int:
+    override = env.get("WINDOW_DAYS_OVERRIDE", "").strip()
+    raw = override if override else env.get("DEPARTURE_WINDOW_DAYS", "2")
     try:
-        hours = int(raw.strip())
+        days = int(raw.strip())
     except Exception as exc:
-        raise ValueError("invalid DEPARTURE_WINDOW_HOURS value") from exc
-    if hours < 1:
-        raise ValueError("DEPARTURE_WINDOW_HOURS must be >= 1")
-    return hours
+        raise ValueError("invalid DEPARTURE_WINDOW_DAYS value") from exc
+    if days < 1:
+        raise ValueError("DEPARTURE_WINDOW_DAYS must be >= 1")
+    return days
 
 
 def _run_pipeline(
@@ -147,7 +147,7 @@ def _run_pipeline(
     gh: Any,
     force: bool,
     effective_threshold: int,
-    window_hours: int,
+    window_days: int,
     work_dir: str,
     sleep_fn: Callable[[float], None],
     now_ts: int,
@@ -158,7 +158,7 @@ def _run_pipeline(
     for html_text, basis in batches:
         all_items.extend(parse_list_items(html_text, basis))
 
-    candidates = select_candidates(all_items, now_ts, window_hours)
+    candidates = select_candidates(all_items, now_ts, window_days)
     rows = [(c.pc_id, c.phone, c.departure_at, c.route_text) for c in candidates]
     new_count, row_count = insert_candidates(restore.work_db_path, rows)
     pub_result = publish_results(
@@ -177,7 +177,7 @@ def _run_pipeline(
     summary = {
         "now_ts": now_ts,
         "list_batches": len(batches),
-        "window_hours": window_hours,
+        "window_days": window_days,
         "candidate_count": len(candidates),
         "new_count": new_count,
         "row_count": row_count,
@@ -200,7 +200,7 @@ def run_once(
     now_ts: Optional[int] = None,
 ) -> Dict[str, Any]:
     force, effective_threshold = resolve_config(env)
-    window_hours = resolve_window_hours(env)
+    window_days = resolve_window_days(env)
     run_now_ts = int(now_ts) if now_ts is not None else int(time.time())
 
     gh = gh_client
@@ -211,10 +211,10 @@ def run_once(
         gh = GhClient(repo=repo)
 
     if client is not None:
-        return _run_pipeline(client, gh, force, effective_threshold, window_hours, work_dir, sleep_fn, run_now_ts)
+        return _run_pipeline(client, gh, force, effective_threshold, window_days, work_dir, sleep_fn, run_now_ts)
 
     with make_http_client() as owned_client:
-        return _run_pipeline(owned_client, gh, force, effective_threshold, window_hours, work_dir, sleep_fn, run_now_ts)
+        return _run_pipeline(owned_client, gh, force, effective_threshold, window_days, work_dir, sleep_fn, run_now_ts)
 
 
 def main() -> int:
