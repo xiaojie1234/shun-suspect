@@ -8,17 +8,16 @@ _SCHEMA_SQL = (
     CREATE TABLE IF NOT EXISTS posts (
         pc_id TEXT PRIMARY KEY,
         phone TEXT NOT NULL,
-        publish_at INTEGER NOT NULL,
         departure_at INTEGER NOT NULL,
         route_text TEXT NOT NULL DEFAULT ''
     )
     """,
-    "CREATE INDEX IF NOT EXISTS idx_posts_phone_pub ON posts(phone, publish_at)",
+    "CREATE INDEX IF NOT EXISTS idx_posts_phone_dep ON posts(phone, departure_at)",
 )
 
 _INSERT_SQL = (
-    "INSERT OR IGNORE INTO posts(pc_id, phone, publish_at, departure_at, route_text) "
-    "VALUES (?, ?, ?, ?, ?)"
+    "INSERT OR IGNORE INTO posts(pc_id, phone, departure_at, route_text) "
+    "VALUES (?, ?, ?, ?)"
 )
 
 
@@ -56,7 +55,7 @@ def verify_sqlite_file(db_path: str) -> bool:
         return False
 
 
-def insert_candidates(db_path: str, rows: Iterable[Tuple[str, str, int, int, str]]) -> Tuple[int, int]:
+def insert_candidates(db_path: str, rows: Iterable[Tuple[str, str, int, str]]) -> Tuple[int, int]:
     init_db(db_path)
     materialized = list(rows)
     conn = sqlite3.connect(db_path)
@@ -76,15 +75,15 @@ def build_suspect_dict(db_path: str, window_now_ts: int, threshold: int) -> Dict
     conn = sqlite3.connect("file:" + os.path.abspath(db_path).replace("\\", "/") + "?mode=ro", uri=True)
     try:
         rows = conn.execute(
-            "SELECT phone, COUNT(*) AS cnt, MAX(publish_at) AS last_pub "
+            "SELECT phone, COUNT(*) AS cnt, MAX(departure_at) AS last_dep "
             "FROM posts GROUP BY phone HAVING COUNT(*) >= ?",
             (threshold,),
         ).fetchall()
     finally:
         conn.close()
     data = {
-        phone: {"count": int(cnt), "last": int(last_pub)}
-        for phone, cnt, last_pub in rows
+        phone: {"count": int(cnt), "last": int(last_dep)}
+        for phone, cnt, last_dep in rows
     }
     data = {k: data[k] for k in sorted(data.keys())}
     return {"updatedAt": int(window_now_ts), "data": data}

@@ -20,7 +20,7 @@ from github_state import (
 
 def make_valid_db(path):
     init_db(str(path))
-    insert_candidates(str(path), [("1", "13800000001", 1000, 2000, "route")])
+    insert_candidates(str(path), [("1", "13800000001", 2000, "route")])
     return str(path)
 
 
@@ -172,7 +172,7 @@ def test_restore_branch_n_normal(tmp_path):
     assert res.need_pointer_repair is False
     assert res.remote_json_state == "1:1"
     from db_store import insert_candidates
-    nc, rc = insert_candidates(res.work_db_path, [("new1", "13900000009", 5000, 6000, "x")])
+    nc, rc = insert_candidates(res.work_db_path, [("new1", "13900000009", 6000, "x")])
     assert (nc, rc) == (1, 2)
 
 
@@ -253,7 +253,7 @@ def test_publish_order_ab_slots_and_json_then_marker(tmp_path):
     seed_remote_files(gh, {SLOT_A: src_db})
     (gh.remote_dir / "current.txt").write_text(SLOT_A, encoding="utf-8")
     work_db = make_valid_db(tmp_path / "state" / "work.db")
-    insert_candidates(work_db, [("2", "13900000002", 5000, 6000, "r2")])
+    insert_candidates(work_db, [("2", "13900000002", 6000, "r2")])
 
     out = publish_results(gh, work_db, SLOT_A, False, "1:1", 1, 2, 1, False, 999999)
     assert out == {"uploaded_db": True, "updated_json": True}

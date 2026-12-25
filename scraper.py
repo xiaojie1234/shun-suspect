@@ -11,12 +11,7 @@ import httpx
 
 from db_store import build_suspect_dict, insert_candidates
 from github_state import GhClient, publish_results, restore_work_db
-from parser import (
-    TZ_CN,
-    ListItem,
-    parse_detail_publish_ts,
-    parse_list_items,
-)
+from parser import TZ_CN, ListItem, parse_list_items
 
 USER_AGENT = (
     "Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A.230805.001) "
@@ -121,38 +116,6 @@ def select_candidates(items: List[ListItem], now_ts: int) -> List[ListItem]:
     return result
 
 
-def fetch_new_details(
-    client: Any,
-    candidates: List[ListItem],
-    sleep_fn: Callable[[float], None],
-) -> List[Tuple[str, int]]:
-    pairs = []
-    consecutive_failures = 0
-    for item in candidates:
-        publish_ts = None
-        for attempt in range(3):
-            _pause(sleep_fn)
-            if attempt > 0:
-                sleep_fn(3.0)
-            try:
-                resp = _request_ok(client, "GET", BASE_URL + "/PinCheInfo.php?PCID=" + item.pc_id)
-                publish_ts = parse_detail_publish_ts(resp.text)
-            except Exception:
-                publish_ts = None
-            if publish_ts is not None:
-                break
-
-        if publish_ts is not None:
-            pairs.append((item.pc_id, publish_ts))
-            consecutive_failures = 0
-        else:
-            consecutive_failures += 1
-            if consecutive_failures >= 5:
-                print("WARN: circuit breaker triggered after 5 consecutive detail failures")
-                break
-    return pairs
-
-
 def resolve_config(env: Mapping[str, str]) -> Tuple[bool, int]:
     force = env.get("FORCE", "").strip().lower() == "true"
     override = env.get("THRESHOLD_OVERRIDE", "").strip()
@@ -182,13 +145,7 @@ def _run_pipeline(
         all_items.extend(parse_list_items(html_text, basis))
 
     candidates = select_candidates(all_items, now_ts)
-    detail_pairs = fetch_new_details(client, candidates, sleep_fn)
-    item_by_id = {c.pc_id: c for c in candidates}
-    rows = []
-    for pc_id, pub_ts in detail_pairs:
-        c = item_by_id[pc_id]
-        rows.append((c.pc_id, c.phone, pub_ts, c.departure_at, c.route_text))
-
+    rows = [(c.pc_id, c.phone, c.departure_at, c.route_text) for c in candidates]
     new_count, row_count = insert_candidates(restore.work_db_path, rows)
     pub_result = publish_results(
         gh=gh,
@@ -207,7 +164,6 @@ def _run_pipeline(
         "now_ts": now_ts,
         "list_batches": len(batches),
         "candidate_count": len(candidates),
-        "detail_ok_count": len(detail_pairs),
         "new_count": new_count,
         "row_count": row_count,
         "effective_threshold": effective_threshold,

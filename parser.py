@@ -10,7 +10,6 @@ TZ_CN = timezone(timedelta(hours=8))
 _ABS_RE = re.compile(r"(20\d{2})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})")
 _REL_RE = re.compile(r"(今天|明天|后天)\s*(\d{1,2}):(\d{2})")
 _MD_RE = re.compile(r"(\d{1,2})月(\d{1,2})日\s*(上午|下午|晚上)?\s*(\d{1,2})点(?:(\d{1,2})分)?")
-_PUB_RE = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})")
 _VIEW_ID_RE = re.compile(r"ViewContact(\d+)")
 _PCID_RE = re.compile(r"PCID=(\d+)", re.IGNORECASE)
 _ADDLOG_RE = re.compile(r"AddViewLog\('',\s*'(\d+)'\)")
@@ -87,16 +86,6 @@ def parse_departure_ts(raw: str, basis: datetime) -> Optional[int]:
     return None
 
 
-def parse_publish_ts(raw: str) -> Optional[int]:
-    if not raw:
-        return None
-    m = _PUB_RE.search(raw)
-    if not m:
-        return None
-    y, mo, d, h, mi, s = (int(g) for g in m.groups())
-    return _safe_ts(y, mo, d, h, mi, s)
-
-
 def _extract_pc_id(li) -> Optional[str]:
     tel_link = li.select_one("a.tel") or li.select_one("a[id^='ViewContact']")
     if tel_link is not None:
@@ -152,16 +141,3 @@ def parse_list_items(html: str, basis: datetime) -> List[ListItem]:
         route_text = " ".join(way.get_text(" ", strip=True).split())[:200]
         result.append(ListItem(pc_id=pc_id, phone=phone, departure_at=departure_at, route_text=route_text))
     return result
-
-
-def parse_detail_publish_ts(html: str) -> Optional[int]:
-    soup = BeautifulSoup(html, "html.parser")
-    for th in soup.find_all("th"):
-        label = th.get_text(strip=True).rstrip("：:").strip()
-        if label == "发布时间":
-            tr = th.find_parent("tr")
-            td = tr.find("td") if tr is not None else None
-            if td is None:
-                return None
-            return parse_publish_ts(td.get_text(" ", strip=True))
-    return None

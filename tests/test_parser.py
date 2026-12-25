@@ -7,9 +7,7 @@ from parser import (
     TZ_CN,
     normalize_phone,
     parse_departure_ts,
-    parse_detail_publish_ts,
     parse_list_items,
-    parse_publish_ts,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -63,11 +61,6 @@ def test_parse_departure_ts_basis_converts_to_beijing_date():
     assert parse_departure_ts("今天08:00 出发", utc_basis) == ts(2026, 12, 25, 8, 0)
 
 
-def test_parse_publish_ts():
-    assert parse_publish_ts("发布：2026-12-24 12:12:05") == ts(2026, 12, 24, 12, 12, 5)
-    assert parse_publish_ts("abc") is None
-
-
 def test_parse_list_items_outer_anchor_structure():
     basis = datetime(2026, 12, 25, 10, 0, tzinfo=TZ_CN)
     items = parse_list_items(fixture_text("list_outer_anchor.html"), basis)
@@ -88,20 +81,3 @@ def test_parse_list_items_inner_anchor_structure():
     assert len(items) == 1
     assert items[0].pc_id == "2001"
     assert items[0].phone == "13811112222"
-
-
-@pytest.mark.parametrize(
-    "html",
-    [
-        '<table><tr><th>手机：</th><td>138****0001</td></tr></table>',
-        '<table><tr><th>发布时间</th><td>abc</td></tr></table>',
-        '<table><tr><th>出发时间：</th><td>2026-12-26 08:00:00</td></tr></table>',
-    ],
-)
-def test_detail_publish_time_variants(html):
-    assert parse_detail_publish_ts(html) is None
-
-
-def test_detail_publish_time_th_without_colon():
-    html = '<table><tr><th> 发布时间 </th><td>2026-12-25 09:28:59</td></tr></table>'
-    assert parse_detail_publish_ts(html) == ts(2026, 12, 25, 9, 28, 59)
