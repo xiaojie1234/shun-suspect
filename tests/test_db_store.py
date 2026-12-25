@@ -75,7 +75,7 @@ def test_insert_does_not_run_select_by_pc_id_precheck(tmp_path, monkeypatch):
     assert select_pc_id == []
 
 
-def test_threshold_window_and_strict_greater(tmp_path):
+def test_threshold_window_and_greater_equal(tmp_path):
     base = 1_700_000_000
     cutoff = base - 365 * 86400
     db = str(tmp_path / "stats.db")
@@ -91,12 +91,18 @@ def test_threshold_window_and_strict_greater(tmp_path):
     ])
 
     payload = build_suspect_dict(db, window_now_ts=base, threshold=2)
-    assert list(payload["data"].keys()) == ["13800000001"]
+    assert list(payload["data"].keys()) == ["13800000001", "13900000002"]
     assert payload["data"]["13800000001"]["count"] == 3
     assert payload["data"]["13800000001"]["last"] == cutoff + 20
+    assert payload["data"]["13900000002"]["count"] == 2
 
     payload_t3 = build_suspect_dict(db, window_now_ts=base, threshold=3)
-    assert payload_t3["data"] == {}
+    assert list(payload_t3["data"].keys()) == ["13800000001"]
+    assert payload_t3["data"]["13800000001"]["count"] == 3
+
+    payload_t1 = build_suspect_dict(db, window_now_ts=base, threshold=1)
+    assert list(payload_t1["data"].keys()) == ["13700000003", "13800000001", "13900000002"]
+    assert payload_t1["data"]["13700000003"]["count"] == 1
 
     conn = sqlite3.connect(db)
     try:

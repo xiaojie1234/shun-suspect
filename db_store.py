@@ -78,7 +78,7 @@ def build_suspect_dict(db_path: str, window_now_ts: int, threshold: int) -> Dict
     try:
         rows = conn.execute(
             "SELECT phone, COUNT(*) AS cnt, MAX(publish_at) AS last_pub "
-            "FROM posts WHERE publish_at >= ? GROUP BY phone HAVING COUNT(*) > ?",
+            "FROM posts WHERE publish_at >= ? GROUP BY phone HAVING COUNT(*) >= ?",
             (cutoff, threshold),
         ).fetchall()
     finally:

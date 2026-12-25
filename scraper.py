@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 import httpx
 
-from db_store import insert_candidates
+from db_store import build_suspect_dict, insert_candidates
 from github_state import GhClient, publish_results, restore_work_db
 from parser import (
     TZ_CN,
@@ -214,6 +214,7 @@ def _run_pipeline(
         "force": force,
         "uploaded_db": pub_result["uploaded_db"],
         "updated_json": pub_result["updated_json"],
+        "suspect_count": len(build_suspect_dict(restore.work_db_path, now_ts, effective_threshold)["data"]),
     }
     print("SUMMARY " + json.dumps(summary, sort_keys=True))
     return summary

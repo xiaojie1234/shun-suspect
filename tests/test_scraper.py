@@ -155,8 +155,10 @@ def test_first_run_end_to_end_with_threshold(tmp_path):
     assert summary["updated_json"] is True
 
     uploaded_json = json.loads((gh.remote_dir / "suspect.json").read_text(encoding="utf-8"))
-    assert set(uploaded_json["data"].keys()) == {"13800000001"}
+    assert set(uploaded_json["data"].keys()) == {"13800000001", "13900000009"}
     assert uploaded_json["data"]["13800000001"]["count"] == 2
+    assert uploaded_json["data"]["13900000009"]["count"] == 1
+    assert summary["suspect_count"] == 2
 
     assert "current.txt" in gh.assets and "json_state.txt" in gh.assets
     assert "data_a.db" in gh.assets or "data_b.db" in gh.assets
