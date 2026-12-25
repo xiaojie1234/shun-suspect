@@ -85,47 +85,58 @@ def test_insert_does_not_run_select_by_pc_id_precheck(tmp_path, monkeypatch):
     assert select_pc_id == []
 
 
-def test_count_all_rows_and_last_is_max_departure_and_greater_equal(tmp_path):
+def test_rolling_365d_by_departure_time_and_greater_equal(tmp_path):
+    base = 40_000_000
+    cutoff = base - 365 * 86400
     db = str(tmp_path / "stats.db")
     insert_candidates(db, [
-        ("a1", "13800000001", 1000, "r"),
-        ("a2", "13800000001", 3000, "r"),
-        ("a3", "13800000001", 2000, "r"),
-        ("b1", "13900000002", 1500, "r"),
-        ("b2", "13900000002", 2500, "r"),
-        ("c1", "13700000003", 900, "r"),
+        ("a_old", "13800000001", cutoff - 1, "r"),
+        ("a_b1", "13800000001", cutoff, "r"),
+        ("a_b2", "13800000001", cutoff + 10, "r"),
+        ("a_b3", "13800000001", cutoff + 20, "r"),
+        ("b1", "13900000002", cutoff + 5, "r"),
+        ("b2", "13900000002", cutoff + 6, "r"),
+        ("c_old", "13700000003", cutoff - 500, "r"),
     ])
 
-    p2 = build_suspect_dict(db, window_now_ts=999999, threshold=2)
+    p2 = build_suspect_dict(db, window_now_ts=base, threshold=2)
     assert list(p2["data"].keys()) == ["13800000001", "13900000002"]
-    assert p2["data"]["13800000001"] == {"count": 3, "last": 3000}
-    assert p2["data"]["13900000002"] == {"count": 2, "last": 2500}
-    assert p2["updatedAt"] == 999999
+    assert p2["data"]["13800000001"] == {"count": 3, "last": cutoff + 20}
+    assert p2["data"]["13900000002"] == {"count": 2, "last": cutoff + 6}
+    assert p2["updatedAt"] == base
 
-    p3 = build_suspect_dict(db, window_now_ts=999999, threshold=3)
+    p3 = build_suspect_dict(db, window_now_ts=base, threshold=3)
     assert list(p3["data"].keys()) == ["13800000001"]
 
-    p4 = build_suspect_dict(db, window_now_ts=999999, threshold=4)
+    p4 = build_suspect_dict(db, window_now_ts=base, threshold=4)
     assert p4["data"] == {}
 
-    p1 = build_suspect_dict(db, window_now_ts=999999, threshold=1)
-    assert p1["data"]["13700000003"] == {"count": 1, "last": 900}
+    p1 = build_suspect_dict(db, window_now_ts=base, threshold=1)
+    assert "13700000003" not in p1["data"]
+    assert p1["data"]["13800000001"]["count"] == 3
+
+    conn = sqlite3.connect(db)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM posts WHERE pc_id = 'a_old' OR pc_id = 'c_old'").fetchone()[0] == 2
+    finally:
+        conn.close()
 
 
 def test_serialize_json_format_and_sorted_keys(tmp_path):
     db = str(tmp_path / "ser.db")
+    base = base_ts()
     insert_candidates(db, [
-        ("1", "13900000009", 1000, "r"),
-        ("2", "13900000009", 2000, "r"),
-        ("3", "13800000001", 1500, "r"),
-        ("4", "13800000001", 2500, "r"),
+        ("1", "13900000009", base + 1000, "r"),
+        ("2", "13900000009", base + 2000, "r"),
+        ("3", "13800000001", base + 1500, "r"),
+        ("4", "13800000001", base + 2500, "r"),
     ])
-    raw = serialize_suspect_json(db, window_now_ts=base_ts(), threshold=1)
+    raw = serialize_suspect_json(db, window_now_ts=base, threshold=1)
     assert isinstance(raw, bytes)
     assert b": " not in raw
     parsed = json.loads(raw.decode("utf-8"))
     assert list(parsed["data"].keys()) == ["13800000001", "13900000009"]
-    assert parsed["data"]["13900000009"]["last"] == 2000
+    assert parsed["data"]["13900000009"]["last"] == base + 2000
 
 
 def base_ts():
